@@ -1,0 +1,11 @@
+build/
+bin/
+dist/
+__pycache__/
+.DS_Store
+# Fremde Originaldaten gehören nicht ins Repository
+*.hex
+*.HEX
+*.syx
+*.bin
+*.wav
