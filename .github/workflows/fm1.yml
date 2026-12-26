@@ -28,5 +28,5 @@ jobs:
         run: |
           git config user.name github-actions
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add fm1/dist
+          git add -f fm1/dist
           git diff --cached --quiet || { git commit -m "FM-1-Modul gebaut"; git pull --rebase; git push; }

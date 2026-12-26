@@ -1,6 +1,7 @@
 build/
 bin/
 dist/
+!fm1/dist/
 __pycache__/
 .DS_Store
 # Fremde Originaldaten gehören nicht ins Repository
