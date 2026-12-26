@@ -31,7 +31,7 @@ public:
         phase = 0; lfoF = 0; dcX = dcY = 0; bend14 = 8192; mod = touch = 0;
         pitch = tgtPitch = 60; note = 60; vel = 100;
         tickT = 0; mux = 0; lfoCnt = 0; lfoUp = true; lfoPos = false; lastEighth = -1; for (int i = 0; i < 7; ++i) hw[i] = target(i);
-        smCut = std::log2(cutoffHz(hw[0])); smRes = resoAmt(hw[1]); smEnv = envOct(hw[2]); smVol = hw[4] / 255; smDist = hw[5] / 255; semis = pitchNow();
+        smCut = hw[0]; smRes = hw[1]; smEnv = hw[2]; smVol = hw[4] / 255; smDist = distGain(hw[5]); semis = pitchNow();
         smExt = p[pExtIn]; idle = true;
     }
 
@@ -54,7 +54,7 @@ public:
         const bool clean = p[pOscMode] > .5f, decayMode = p[pAmpMode] > .5f;
         const float sm = 1.f - std::exp(-1.f / float(sr * (clean ? .004 : .0008)));
         const float atk = 1.f - std::exp(-1.f / float(sr * .0004));
-        const float dOff = std::exp(-4.6f / float(sr * .008));
+        const float dOff = 1.f / float(sr * .02);
         const float gl = p[pGlide] < .001f ? 1.f : 1.f - std::exp(-3.f / float(sr * p[pGlide]));
         const int w = std::min(int(p[pWave]), bank->count - 1);
         const float* st = &bank->step[size_t(w) * 256]; const float* in = &bank->integ[size_t(w) * 257];
@@ -62,8 +62,8 @@ public:
         if (idle || clean) for (int i = 0; i < 7; ++i) hw[i] = target(i);
         float d1 = 0, d2 = 0, tCut = 0, tRes = 0, tEnv = 0, tVol = 0, tDist = 0; double hzBase = 0;
         const auto fetch = [&] {
-            d1 = std::exp(-4.6f / float(sr * decayT(hw[3]))); d2 = std::exp(-4.6f / float(sr * ampT(hw[6])));
-            tCut = std::log2(cutoffHz(hw[0])); tRes = resoAmt(hw[1]); tEnv = envOct(hw[2]); tVol = hw[4] / 255; tDist = hw[5] / 255;
+            d1 = 1.f / float(sr * decayT(hw[3])); d2 = 1.f / float(sr * ampT(hw[6]));
+            tCut = hw[0]; tRes = hw[1]; tEnv = hw[2]; tVol = hw[4] / 255; tDist = distGain(hw[5]);
             hzBase = noteHz(semis) * std::exp2(p[pTune] / 1200.);
         };
         fetch();
@@ -82,21 +82,20 @@ public:
             smVol += sm * (tVol - smVol); smEnv += sm * (tEnv - smEnv); smExt += sm * (p[pExtIn] - smExt);
 
             // ENV 1: Filter. ENV 2: Lautstärke, wahlweise Release (mit Sustain) oder Decay.
-            if (att1) { env1 += atk * (1.02f - env1); if (env1 >= 1) { env1 = 1; att1 = false; } } else env1 *= d1;
+            if (att1) { env1 += atk * (1.02f - env1); if (env1 >= 1) { env1 = 1; att1 = false; } } else env1 = std::max(0.f, env1 - d1);
             if (att2) { env2 += atk * (1.02f - env2); if (env2 >= 1) { env2 = 1; att2 = false; } }
-            else if (decayMode) env2 *= gate ? d2 : std::min(d2, dOff);
-            else if (!gate) env2 *= d2;
+            else if (decayMode) env2 = std::max(0.f, env2 - (gate ? d2 * slow(env2) : std::max(d2, dOff)));
+            else if (!gate) env2 = std::max(0.f, env2 - d2 * slow(env2));
             if (!gate && !att2 && env2 < 1e-5f) { idle = true; env1 = env2 = 0; std::memset(s, 0, sizeof s); std::memset(hist, 0, sizeof hist); dcX = dcY = 0; out[n] = 0; continue; }
 
             const double hz = hzBase, inc = std::min(.4, hz / fos);
-            const float oct = smCut + smEnv * env1;
-            const float fc = std::min(float(std::min(.42 * sr * OS / 2, 22000.)), std::max(12.f, std::exp2(oct)));
+            float oct = smCut + envCode(smEnv, env1); oct += cutoffShift(oct, smRes);
+            const float fc = std::min(float(.42 * sr * OS / 2), cutoffHz(oct));
             const float g = std::tan(float(M_PI) * fc / float(fos));
-            const float k = 4.35f * smRes;                       // Eigenschwingung ab etwa 92 %
-            const float inG = .55f * (1.f + .28f * k);           // halber Ausgleich des Bassverlusts
-            const float drive = std::pow(60.f, smDist);
-            const float comp = 1.f - .5f * smDist;
-            const float vca = env2 * smVol * smVol;
+            const float k = resoK(smRes);
+            const float inG = .5f;
+            const float drive = smDist * resoDrive(smRes) / .5f, bias = std::tanh(.056f);
+            const float vca = env2 * env2 * smVol * smVol;       // lineare Entladung, quadratischer VCA
 
             int lvl = 0; if (clean) { const double maxH = std::min(20000., sr * .45) / hz; while (lvl < WaveBank::kLevels - 1 && (127 >> lvl) > maxH) ++lvl; }
             const float* tb = clean ? bank->tab(w, lvl) : nullptr;
@@ -116,14 +115,14 @@ public:
                     else osc = float((in[i1] + (q1 - j1) * st[i1] - in[i0] - (q0 - i0) * st[i0]) / (q1 - q0));
                 }
                 rng = rng * 1664525u + 1013904223u;
-                const float noise = float(int32_t(rng)) * 4.6e-15f;
-                const float y = ladder((osc * (1.f - smExt * .5f) + x * smExt) * inG + noise, g, k) * 1.8f;
-                hist[hp] = shape(y * drive) * comp * vca;
+                const float noise = float(int32_t(rng)) * 2.3e-14f;
+                const float y = ladder((osc * (1.f - smExt * .5f) + x * smExt) * inG + noise, g, k);
+                hist[hp] = (std::tanh(y * drive + .056f) - bias) * vca;
                 hp = (hp + 1) % TAPS;
             }
             float acc = 0; for (int i = 0, h = hp; i < TAPS; ++i) { acc += fir[i] * hist[h]; if (++h == TAPS) h = 0; }
             const float y = acc - dcX + dcR() * dcY; dcX = acc; dcY = y;
-            out[n] = y * 1.15f;
+            out[n] = y * .9f;
         }
     }
     float gateLevel() const { return idle ? 0.f : env2; }
@@ -143,12 +142,8 @@ private:
     float smCut, smRes, smDist, smVol, smEnv, smExt, dcX, dcY;
     float fir[TAPS], hist[TAPS]; int hp = 0; uint32_t rng = 12345;
 
-    float dcR() const { return 1.f - float(2 * M_PI * 8 / sr); }
+    float dcR() const { return 1.f - float(2 * M_PI * 2.2 / sr); }
     static float txx(float x) { const float a = x * x; return a > 40 ? 1.f / std::fabs(x) : ((a + 105) * a + 945) / ((15 * a + 420) * a + 945); }
-    static float shape(float x) {                         // leicht unsymmetrischer Übersteuerungsverlauf
-        const float b = x + .18f * x * x / (1.f + x * x);
-        return b * txx(b) > 1 ? 1.f : (b * txx(b) < -1 ? -1.f : b * txx(b));
-    }
     // Vier Tiefpassstufen mit Sättigung je Stufe, Rückkopplung ohne Verzögerung gelöst
     float ladder(float in, float f, float r) {
         const float ih = .5f * (in + zi); zi = in;
@@ -196,14 +191,16 @@ private:
         return float(int(std::lround(pitch * 10)) + b / bd - 128 / bd + (lfoPos ? l : -l)) / 10.f;
     }
     double noteHz(float m) const {
-        if (p[pOscMode] > .5f) return 440. * std::exp2((m - 69) / 12.);
+        if (p[pOscMode] > .5f) return 220. * std::exp2((m - 69) / 12.);     // Welle hat 256 Schritte: eine Oktave unter der Notennummer
         // Der Oszillator teilt einen festen Takt ganzzahlig; dazwischen wird in Zehnteln interpoliert
         const int t = int(std::lround(m * 10)), n = t >= 0 ? t / 10 : -1, f = t - n * 10, sc = n >= 67 ? 2 : 1;
         static const short D[78] = {3985,3761,3550,3351,3163,2985,2818,2659,2510,2369,2236,2111,1992,1880,1775,1675,1581,1492,1408,1329,1255,1184,1118,1055,996,940,887,837,790,746,704,664,627,592,558,527,996,940,887,837,790,746,704,664,627,592,558,527,497,469,443,418,394,372,351,332,313,295,279,263,248,234,221,208,197,186,175,165,156,147,139,131,124,117,110,104,98,92};
         const auto div = [&](int k) { return k >= 31 && k <= 108 ? double(D[k - 31]) : std::floor(195271. * (k >= 67 ? 2 : 1) / (440. * std::exp2((k - 69) / 12.))); };
         const double a = div(n), c = n == 66 ? a - 30 : div(n + 1);      // 66/67: Taktumschaltung
-        return 195200. * sc / (a - std::floor((a - c) * f / 10));
+        return 97600. * sc / (a - std::floor((a - c) * f / 10));
     }
+    // Bei sehr langen Zeiten fließt nur noch Leckstrom: die Entladung beginnt langsam und wird schneller
+    float slow(float u) const { const float b = std::max(0.f, 1.f - (247.f - hw[6]) / 30.f); return 1.f + b * (2.2f * std::pow(1.f - u + 1e-4f, .545f) + .02f - 1.f); }
     void trigger() { att1 = true; att2 = true; }
     void noteOn(int n, int v) {
         removeHeld(n); if (nHeld == 32) { std::memmove(held, held + 1, 31 * sizeof(int)); --nHeld; }
@@ -211,6 +208,10 @@ private:
         note = n; vel = float(v); tgtPitch = float(n);
         if (idle || p[pGlide] < .001f) pitch = tgtPitch;
         gate = true; if (!legato || p[pRetrigger] > .5f) trigger();
+        if (idle) {                                           // im Gerät läuft das Filter durch und schwingt bei voller Resonanz schon
+            const float a = resoK(target(1)) > 4.f ? .35f : 2e-3f;
+            s[0] = a; s[1] = a * .5f; s[2] = 0; s[3] = -a * .25f; zi = 0;
+        }
         semis = pitchNow(); idle = false;
     }
     void noteOff(int n) {

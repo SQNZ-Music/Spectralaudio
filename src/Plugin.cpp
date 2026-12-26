@@ -12,7 +12,7 @@ protected:
     const char* getDescription() const override { return "Monophoner Wellenspeicher-Synthesizer mit 4-Pol-Kaskadenfilter"; }
     const char* getMaker() const override { return "Kaskade"; }
     const char* getLicense() const override { return "ISC"; }
-    uint32_t getVersion() const override { return d_version(1, 1, 0); }
+    uint32_t getVersion() const override { return d_version(1, 2, 0); }
 
     void initAudioPort(bool input, uint32_t i, AudioPort& p) override {
         if (input) { p.hints = kAudioPortIsSidechain; p.name = "Ext In"; p.symbol = "ext_in"; p.groupId = kPortGroupMono; }

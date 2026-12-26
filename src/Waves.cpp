@@ -97,6 +97,7 @@ static BankPtr makeFactory() {
         addWave(*b, num("Digital", i + 1), [st, n](double p) { return st[int(p * n) % n]; }); }
     for (int i = 0; i < 6; ++i) { uint32_t sd = 4242 + i * 7; std::vector<double> ph(127); for (double& x : ph) { sd = sd * 1664525u + 1013904223u; x = double(sd >> 8) / 16777216. * TAU; }
         double t = 1.0 - i * .22; addWave(*b, num("Rausch", i + 1), [ph, t](double p) { double s = 0; for (int h = 1; h < 127; ++h) s += std::sin(TAU * p * h + ph[h]) * std::pow(h, -t); return s; }); }
+    addWave(*b, "Stille", [](double) { return 0.; });
     // Reihenfolge nach den Gruppen der Wellenliste in der Anleitung, damit Originalsounds passende Ersatzwellen finden
     static const char* order[100] = {
         "Sägezahn","Rechteck","Puls 25 %","Puls 12 %","2. Harmonische","3. Harmonische","4. Harmonische","Dreieck","Säge + Rechteck","Sync Rechteck 1","Sync Säge 1","Hochpass 1",
@@ -104,10 +105,10 @@ static BankPtr makeFactory() {
         "FM 8","FM 9","FM 10","FM 11","FM 12","Ringmod 1","Ringmod 2","Ringmod 3","Ringmod 4","Ringmod 5","Ringmod 6","Ringmod 7","Ringmod 8","Vokal A","Vokal E","Vokal I","Vokal O","Vokal U","Vokal Ä","Vokal Ö","Vokal Ü","Clav 1","Clav 2","Clav 3","Clav 4",
         "Orgel 5","Orgel 6","Orgel 7","Orgel 8","Glocke 3","Glocke 4","Resonanz 1","Resonanz 2","Hochpass 2","Hochpass 3","Hochpass 4","Hochpass 5","Hochpass 6",
         "Resonanz 3","Resonanz 4","Resonanz 5","Resonanz 6","Resonanz 7","Resonanz 8","Glocke 5","Glocke 6","Glocke 7","Glocke 8","Sync Rechteck 2","Sync Rechteck 3","Sync Rechteck 4","Digital 1","Digital 2","Digital 3","Digital 4","Digital 5","Digital 6",
-        "Rausch 1","Rausch 2","Rausch 3","Rausch 4","Rausch 5","Rausch 6","Clav 5","Clav 6","Hochpass 7","Hochpass 8","Puls 6 %","Sinus"};
+        "Rausch 1","Rausch 2","Rausch 3","Rausch 4","Rausch 5","Rausch 6","Clav 5","Clav 6","Hochpass 7","Hochpass 8","Sinus","Stille"};
     auto o = std::make_shared<WaveBank>(); o->count = 100;
     for (const char* n : order) { const size_t i = size_t(std::find(b->names.begin(), b->names.end(), n) - b->names.begin());
-        if (i < 100) { o->names.push_back(n); o->raw.insert(o->raw.end(), b->raw.begin() + i * 256, b->raw.begin() + (i + 1) * 256); } }
+        if (i < b->names.size()) { o->names.push_back(n); o->raw.insert(o->raw.end(), b->raw.begin() + i * 256, b->raw.begin() + (i + 1) * 256); } }
     o->build();
     return o;
 }
@@ -208,7 +209,7 @@ const std::vector<Preset>& ownPresets() {
         {"Säure Rechteck", {1, 87, 230, 199, 236, 197, 0, 158, 166}, 0, 0, 0, 70, 0, 0, true},
         {"Tiefbass", {7, 92, 62, 156, 230, 227, 0, 76, 217}, 0, 0, 1, 70, 0, 0, true},
         {"Knackbass", {8, 81, 122, 207, 216, 236, 1, 89, 204}, 0, 0, 1, 70, 0, 0, true},
-        {"Kick", {99, 31, 254, 207, 202, 240, 1, 64, 230}, 0, 0, 1, 70, 0, 1, true},
+        {"Kick", {98, 31, 254, 207, 202, 240, 1, 64, 230}, 0, 0, 1, 70, 0, 1, true},
         {"Zerrhammer", {15, 103, 158, 192, 234, 217, 0, 255, 153}, 0, 0, 1, 70, 0, 0, true},
         {"Sync Lead", {14, 180, 74, 153, 241, 235, 0, 64, 166}, 0, 1, 0, 70, 0, 0, true},
         {"FM Metall", {31, 131, 146, 189, 228, 232, 1, 102, 178}, 0, 0, 1, 70, 0, 0, true},
@@ -219,7 +220,7 @@ const std::vector<Preset>& ownPresets() {
         {"Clavinetz", {54, 148, 110, 179, 226, 237, 1, 51, 191}, 2, 1, 1, 70, 0, 0, true},
         {"Digitalschmutz", {84, 119, 194, 192, 232, 222, 0, 178, 153}, 0, 0, 1, 70, 0, 0, true},
         {"Sirene", {1, 185, 134, 128, 239, 240, 0, 76, 153}, 0, 0, 0, 70, 5, 0, true},
-        {"Pfeiffilter", {99, 136, 254, 128, 239, 242, 0, 26, 128}, 0, 1, 0, 70, 0, 1, true},
+        {"Pfeiffilter", {98, 136, 254, 128, 239, 242, 0, 26, 128}, 0, 1, 0, 70, 0, 1, true},
         {"Rauschschlag", {91, 141, 134, 198, 208, 222, 1, 76, 178}, 1, 0, 1, 70, 0, 0, true},
     };
     return p;

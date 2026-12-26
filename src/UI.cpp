@@ -119,21 +119,22 @@ protected:
         if (table) drawTable();
         if (plist) drawPresets();
     }
+    float effHz(float env) const { const float c = v[pCutoff] + envCode(v[pEnvMod], env); return cutoffHz(c + cutoffShift(c, v[pReso])); }
     void drawFilter() {
         const float x = 368, y = 66, w = 344, h = 180;
         for (float f : {100.f, 1000.f, 10000.f}) { const float X = x + w * std::log(f / 20) / std::log(1000.f); beginPath(); moveTo(X, y); lineTo(X, y + h); strokeColor(cGrid); strokeWidth(1); stroke(); }
         auto curve = [&](float fc, bool fillIt) {
-            const float k = 4.35f * std::min(resoAmt(v[pReso]), .905f); beginPath();
+            const float k = std::min(resoK(v[pReso]), 3.92f); beginPath();
             for (int i = 0; i <= 172; ++i) {
                 const float f = 20 * std::pow(1000.f, i / 172.f), u = f / fc; const float re0 = 1 - u * u, im0 = 2 * u; const float re = re0 * re0 - im0 * im0 + k, im = 2 * re0 * im0;
-                const float db = 20 * std::log10((1 + .28f * k) / std::sqrt(re * re + im * im) + 1e-9f);
+                const float db = 20 * std::log10(1.f / std::sqrt(re * re + im * im) + 1e-9f);
                 const float X = x + 2 * i, Y = std::min(y + h, std::max(y + 5, y + 78 - db * 2.1f)); if (!i) moveTo(X, Y); else lineTo(X, Y);
             }
             if (fillIt) { lineTo(x + w, y + h); lineTo(x, y + h); closePath(); fillPaint(linearGradient(x, y, x, y + h, Color(134, 240, 205, 0.235f), Color(134, 240, 205, 0.024f))); fill(); }
         };
         save(); scissor(x, y, w, h);
-        if (std::fabs(v[pEnvMod] - 128) > 1) { curve(std::min(22000.f, std::max(12.f, cutoffHz(v[pCutoff]) * std::exp2(envOct(v[pEnvMod])))), false); strokeColor(cHot); strokeWidth(1.4f); stroke(); }
-        curve(cutoffHz(v[pCutoff]), true); curve(cutoffHz(v[pCutoff]), false); strokeColor(cMint); strokeWidth(2); stroke(); restore();
+        if (std::fabs(v[pEnvMod] - 128) > 1) { curve(std::min(22000.f, std::max(12.f, effHz(1.f))), false); strokeColor(cHot); strokeWidth(1.4f); stroke(); }
+        { const float rest = effHz(0.f); curve(rest, true); curve(rest, false); } strokeColor(cMint); strokeWidth(2); stroke(); restore();
         for (float f : {100.f, 1000.f, 10000.f}) txt(x + w * std::log(f / 20) / std::log(1000.f) + 5, y + h - 10, f < 1000 ? "100" : f < 10000 ? "1k" : "10k", 11, cWhite, ALIGN_LEFT | ALIGN_MIDDLE);
     }
     void drawEnv() {
@@ -141,7 +142,7 @@ protected:
         for (float t : {.1f, .5f, 1.f, 2.f}) { const float X = x + w * std::sqrt(t / 3); beginPath(); moveTo(X, 66); lineTo(X, 246); strokeColor(cGrid); strokeWidth(1); stroke(); char b[24]; std::snprintf(b, 24, "%g s", t); txt(X + 4, 236, b, 11, cWhite, ALIGN_LEFT | ALIGN_MIDDLE); }
         for (int e = 0; e < 2; ++e) {
             const float T = e ? ampT(v[pAmpTime]) : decayT(v[pDecay]); beginPath(); moveTo(x, y + h);
-            for (int i = 0; i <= 128; ++i) { const float q = i / 128.f, t = 3 * q * q; lineTo(x + w * q, y + h - h * std::exp(-4.6f * t / T)); }
+            for (int i = 0; i <= 128; ++i) { const float q = i / 128.f, t = 3 * q * q; lineTo(x + w * q, y + h - h * (e ? 1.f : std::max(0.f, 1 - t / T)) * (e ? std::pow(std::max(0.f, 1 - t / T), 2.f) : 1.f)); }
             strokeColor(e ? cMint : cHot); strokeWidth(e ? 2 : 1.4f); stroke();
         }
         txt(1004, 82, "Lautstärke", 12, cMint, ALIGN_RIGHT | ALIGN_MIDDLE); txt(1004, 98, "Filter", 12, cHot, ALIGN_RIGHT | ALIGN_MIDDLE);

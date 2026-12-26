@@ -25,11 +25,11 @@ Der Knopf `Originaldaten laden` nimmt nacheinander:
 Das Plugin merkt sich alles für neue Instanzen (Windows: `%APPDATA%\Kaskade`). Die Sounds stehen dann als `Syntrack 01` bis `99` in der Liste, ein Klick auf den Namen oben öffnet sie. Ohne die echten Wellen spielen sie Ersatzwellen, die nach der Wellenliste der Anleitung einsortiert sind.
 
 ### Wellen ohne EPROM-Leser aufnehmen
-1. Am Syntrack: Kanal 1, Velocity-Ziel 0, Keyfollow 0. Extern über MIDI ansteuern.
+1. Am Syntrack: Kanal 1, Keyfollow 0 und unbedingt Velocity-Ziel 0. Bei Ziel 3 ist die Distortion fest an die Anschlagstärke gekoppelt.
 2. `tools/1_Wellen.mid` mit 120 BPM abspielen und den Ausgang aufnehmen (WAV, 48 kHz, 24 Bit, ohne Effekte).
 3. `python3 wellen_auslesen.py aufnahme.wav meine_wellen.bin` (braucht `pip install numpy scipy`), dann im Plugin laden.
 
-`tools/2_Regler.mid` fährt Filter, Verzerrer und Hüllkurven ab. Die Aufnahme davon dient der Klangabstimmung. Dateien aus Version 1.0 nicht mehr benutzen: sie spielten Noten, die das Gerät ignoriert.
+`tools/2_Regler.mid` und `tools/3_Feinmessung.mid` fahren Filter, Verzerrer und Hüllkurven ab und dienen der Klangabstimmung. Die Feinmessung enthält auch alle Wellen.
 
 ## MIDI-Controller (aus der Firmware)
 | CC | Funktion | CC | Funktion |
@@ -54,8 +54,17 @@ Das Plugin merkt sich alles für neue Instanzen (Windows: `%APPDATA%\Kaskade`). 
 
 Abweichung: Noten außerhalb von 35-96 ignoriert das Gerät, das Plugin spielt sie.
 
+## An einem echten Gerät gemessen
+- Grundton eine Oktave unter der Notennummer, wie im Original
+- Cutoff-Skala, Resonanzverlauf und das zusätzliche Schließen bei wenig Resonanz
+- Env Mod verschiebt auch den Ruhepunkt des Filters
+- tanh-Sättigung hinter dem Filter und vor dem VCA (bei Distortion 200)
+- lineare Entladung der Hüllkurven, quadratischer VCA
+
+`test/regler_nachspielen.cpp` spielt die Messdatei mit der Engine nach, um sie mit einer Aufnahme zu vergleichen.
+
 ## Noch angenommen
-Alles Analoge steht nicht in der Firmware: Cutoff in Hz je Reglerwert, Sättigung und Resonanzverlauf des Filters, Form der Hüllkurven, Kennlinie der Verzerrung und des Volume-Reglers. Die Hüllkurvenzeiten sind aus den Steuerwerten und den Endwerten der Anleitung hergeleitet. Dass CC 68 ab 64 "Decay" bedeutet, ist aus den Werkssounds geschlossen.
+Wirkung der Distortion unter und über 200, mittlere bis lange Decay- und Release-Zeiten, Cutoff unter 48, Kennlinie des Volume-Reglers. Dass CC 68 ab 64 "Decay" bedeutet, ist aus den Werkssounds geschlossen.
 
 Zusätzlich zum Original: Glide, Tune, Clean.
 

@@ -57,12 +57,45 @@ inline float fromNorm(int i, float n) { const ParamDef& p = kParams[i]; return c
 // ---- Umrechnung der Reglerwerte, abgelesen aus der Firmware 1.14 ----------------------------
 static const int kSemis[6] = {1, 2, 3, 4, 6, 12};
 static constexpr double kLoop = 623.66e-6;                      // ein Durchlauf der Hauptschleife
-inline float cutoffHz(float c) { return 20.f * std::pow(1000.f, c / 255.f); }               // Endwerte: Anleitung
-inline float resoAmt(float c) { return std::max(0.f, c - 14.f) / 240.f; }
-inline float envOct(float c) { return (c - 128.f) / 127.f * 9.f; }                          // +-10 kHz: Anleitung
-// Das Gerät gibt 255-(c+11) bzw. 255-(c+8) als Entladestrom aus. Zeit = Endwert / Strom trifft beide Enden der Anleitung.
-inline float decayT(float c) { return 2.5f / std::max(.4f, 244.f - c); }
-inline float ampT(float c) { return 3.f / std::max(.4f, 247.f - c); }
+// Ab hier: gemessen an einem echten Gerät (Aufnahme der Dateien aus tools/).
+inline float cutoffHz(float c) {                                 // Eigenschwingung je 16 Stufen; unter 48 aus dem Pegel geschätzt
+    static const float t[17] = {62, 64, 76, 96, 126, 201, 340, 540, 864, 1361, 2138, 3304, 5093, 7711, 11368, 16288, 22000};
+    const float x = std::min(255.f, std::max(0.f, c)) / 16.f; const int i = std::min(15, int(x));
+    return t[i] * std::pow(t[i + 1] / t[i], x - float(i));
+}
+// Rückkopplung der Kaskade je Resonanzwert (Firmware zieht 14 ab), an gemessene Spektren angepasst
+inline float lerpTab(const float* x, const float* y, int n, float v) {
+    if (v <= x[0]) return y[0];
+    for (int i = 1; i < n; ++i) if (v <= x[i]) return y[i - 1] + (y[i] - y[i - 1]) * (v - x[i - 1]) / (x[i] - x[i - 1]);
+    return y[n - 1];
+}
+inline float resoK(float c) {
+    static const float x[] = {14, 32, 64, 96, 128, 160, 192, 224, 254}, y[] = {.08f, .1f, .5f, .9f, 1.55f, 2.2f, 2.8f, 3.5f, 4.25f};
+    return lerpTab(x, y, 9, c);
+}
+// Mit der Resonanz steigt der Pegel in den Verzerrer und gleicht den Bassverlust teilweise aus
+inline float resoDrive(float c) {
+    static const float x[] = {128, 160, 192, 224}, y[] = {1.05f, 1.3f, 1.6f, 2};
+    return c < 128.f ? 1.f + .05f * c / 128.f : lerpTab(x, y, 4, c);
+}
+// Bei wenig Resonanz schließt das Filter zusätzlich. Gemessen bei Cutoff 128 und 180; ganz offen verschwindet der Effekt.
+inline float cutoffShift(float code, float reso) {
+    static const float x[] = {32, 64, 96, 128, 160}, y[] = {1, .46f, .17f, .05f, 0};
+    const float d = code <= 180.f ? .275f * std::max(0.f, code) : 49.5f * std::max(0.f, 255.f - code) / 75.f;
+    return -d * lerpTab(x, y, 5, reso);
+}
+// Env Mod verschiebt auch den Ruhepunkt: bei positiver Tiefe liegt er tiefer als der Cutoff-Regler
+static constexpr float kEnvRest = .65f, kEnvPeak = .92f;
+inline float envCode(float mod, float env) { return (mod - 128.f) * ((kEnvPeak + kEnvRest) * env - kEnvRest); }
+// Entladezeit bis null für den Steuerwert der Firmware; schnell gemessen, zwischen 0 und 55 interpoliert
+inline float dischargeT(float dac, float leak) {
+    if (dac >= 55.f) return 4.24f / (dac - 26.7f);
+    return leak * std::pow(.15f / leak, std::max(0.f, dac) / 55.f);
+}
+inline float decayT(float c) { return dischargeT(244.f - c, 6.2f); }
+inline float ampT(float c) { return dischargeT(247.f - c, 13.7f); }
+// Sättigung vor dem VCA: tanh(Verstärkung * x + Versatz). Gemessen bei Distortion 200, der Rest ist geschätzt.
+inline float distGain(float d) { return .7f + 3.5f * d / 200.f; }
 inline int lfoSpan(float d) { return int(207 - 2 * d); }        // Zählumfang; volle Schwingung = 4 Umfänge
 
 // ---------------------------------------------------------------------------------------------
