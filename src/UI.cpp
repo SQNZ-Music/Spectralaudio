@@ -176,7 +176,7 @@ protected:
     void listPresets() { presets = ownPresets(); for (int i = 0; i < 99; ++i) if (sounds.have[i]) presets.push_back(sounds.preset(i)); preset = std::min(preset, int(presets.size()) - 1); }
     void loadPreset(int n) {
         const int c = int(presets.size()); preset = (n + c) % c; const Preset& q = presets[size_t(preset)];
-        for (int i = 0; i < 9; ++i) if (q.v[i] >= 0) click(i, q.v[i]);
+        for (int i = 0; i < 9; ++i) if (i != pVolume) click(i, q.v[i]);      // Volume bleibt, wie es eingestellt ist
         if (q.setup) { click(pVelTarget, q.vel); click(pKeyfollow, q.key); click(pRetrigger, q.retr); click(pLfoRate, q.lfoRate); click(pLfoDepth, q.lfoDepth); click(pLfoSync, q.sync); }
         click(pOscMode, q.osc);
         edited = false; char b[8]; std::snprintf(b, 8, "%d", preset); setState("preset", b); repaint();
