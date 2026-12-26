@@ -8,7 +8,10 @@ permissions:
   contents: read
 jobs:
   macos:
-    runs-on: macos-15-intel   # baut für Intel und Apple Silicon
+    strategy:
+      fail-fast: false                 # Mac-Rechner sind bei GitHub knapp: einer von beiden genügt
+      matrix: { runner: [macos-15-intel, macos-15] }
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v5
         with: { submodules: recursive }
@@ -20,7 +23,7 @@ jobs:
           unzip -q p.zip
           pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process --validate /Library/Audio/Plug-Ins/VST3/Kaskade.vst3
       - uses: actions/upload-artifact@v4
-        with: { name: Kaskade-macOS, path: dist/* }
+        with: { name: "Kaskade-macOS-${{ matrix.runner }}", path: dist/* }
 
   windows:
     runs-on: ubuntu-24.04
