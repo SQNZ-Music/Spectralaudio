@@ -55,16 +55,18 @@ Das Plugin merkt sich alles für neue Instanzen (Windows: `%APPDATA%\Kaskade`). 
 Abweichung: Noten außerhalb von 35-96 ignoriert das Gerät, das Plugin spielt sie.
 
 ## An einem echten Gerät gemessen
-- Grundton eine Oktave unter der Notennummer, wie im Original
-- Cutoff-Skala, Resonanzverlauf und das zusätzliche Schließen bei wenig Resonanz
+Alle Kennlinien stammen aus Aufnahmen der Messdateien in `tools`:
+- Grundton eine Oktave unter der Notennummer
+- Cutoff-Skala von 41 Hz bis 21 kHz, Resonanzverlauf, Einsatz der Eigenschwingung bei rund 206
 - Env Mod verschiebt auch den Ruhepunkt des Filters
-- tanh-Sättigung hinter dem Filter und vor dem VCA (bei Distortion 200)
-- lineare Entladung der Hüllkurven, quadratischer VCA
+- Distortion als Verstärkung vor einer tanh-Sättigung, die hinter dem Filter und vor dem VCA sitzt
+- Verlauf und Zeiten beider Hüllkurven, Volume-Kennlinie
+- CC 68 ab 64 schaltet auf "Decay"
 
-`test/regler_nachspielen.cpp` spielt die Messdatei mit der Engine nach, um sie mit einer Aufnahme zu vergleichen.
+`test/regler_nachspielen.cpp` spielt eine Messdatei mit der Engine nach, um sie mit einer Aufnahme zu vergleichen. Zuletzt lagen die Spektren der 100 Wellen im Mittel 1,7 dB neben dem Gerät.
 
 ## Noch angenommen
-Wirkung der Distortion unter und über 200, mittlere bis lange Decay- und Release-Zeiten, Cutoff unter 48, Kennlinie des Volume-Reglers. Dass CC 68 ab 64 "Decay" bedeutet, ist aus den Werkssounds geschlossen.
+Notenpriorität und Einsatzgeschwindigkeit der Hüllkurven im Detail, Übersprechen und Rauschen des Geräts (nicht nachgebildet), externer Eingang.
 
 Zusätzlich zum Original: Glide, Tune, Clean.
 

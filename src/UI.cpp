@@ -142,7 +142,7 @@ protected:
         for (float t : {.1f, .5f, 1.f, 2.f}) { const float X = x + w * std::sqrt(t / 3); beginPath(); moveTo(X, 66); lineTo(X, 246); strokeColor(cGrid); strokeWidth(1); stroke(); char b[24]; std::snprintf(b, 24, "%g s", t); txt(X + 4, 236, b, 11, cWhite, ALIGN_LEFT | ALIGN_MIDDLE); }
         for (int e = 0; e < 2; ++e) {
             const float T = e ? ampT(v[pAmpTime]) : decayT(v[pDecay]); beginPath(); moveTo(x, y + h);
-            for (int i = 0; i <= 128; ++i) { const float q = i / 128.f, t = 3 * q * q; lineTo(x + w * q, y + h - h * (e ? 1.f : std::max(0.f, 1 - t / T)) * (e ? std::pow(std::max(0.f, 1 - t / T), 2.f) : 1.f)); }
+            for (int i = 0; i <= 128; ++i) { const float q = i / 128.f, t = 3 * q * q, u = std::max(0.f, 1 - t / T), k = 1 - kEnvKnee; lineTo(x + w * q, y + h - h * (e ? ampCurve(u) : t / T < k ? u : kEnvKnee * std::exp(-(t / T - k) / kEnvKnee))); }
             strokeColor(e ? cMint : cHot); strokeWidth(e ? 2 : 1.4f); stroke();
         }
         txt(1004, 82, "Lautstärke", 12, cMint, ALIGN_RIGHT | ALIGN_MIDDLE); txt(1004, 98, "Filter", 12, cHot, ALIGN_RIGHT | ALIGN_MIDDLE);
