@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    paths-ignore: ["fm1/**", ".github/workflows/fm1.yml"]
   workflow_dispatch:
 permissions:
   contents: read
