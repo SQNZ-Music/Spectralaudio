@@ -66,7 +66,7 @@ Zusätzlich zum Original: Glide, Tune, Clean.
 - Windows-Version unter Linux: `installer/windows/build.sh` (Pakete `g++-mingw-w64-x86-64`, `nsis`)
 - Linux: `make vst3`
 
-Die Versionsnummer steht in `VERSION` und in `src/Plugin.cpp`. Ein Tag wie `v1.1.0` legt einen Release-Entwurf mit beiden Installern an.
+Die Versionsnummer steht in `kaskade-version.txt` und in `src/Plugin.cpp`. Ein Tag wie `v1.1.0` legt einen Release-Entwurf mit beiden Installern an.
 
 Klangerzeugung: `src/Engine.hpp`. Messungen: `g++ -O2 -std=gnu++17 test/engine_test.cpp src/Waves.cpp && ./a.out`.
 

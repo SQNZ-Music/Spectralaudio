@@ -7,4 +7,4 @@ export LDFLAGS="-static -static-libgcc -static-libstdc++"
 make -j"$(nproc)" vst3
 x86_64-w64-mingw32-strip bin/Kaskade.vst3/Contents/x86_64-win/Kaskade.vst3
 mkdir -p dist
-makensis -V2 -DVERSION="$(cat VERSION)" installer/windows/kaskade.nsi
+makensis -V2 -DVERSION="$(cat kaskade-version.txt)" installer/windows/kaskade.nsi

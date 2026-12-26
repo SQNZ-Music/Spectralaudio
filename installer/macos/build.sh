@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 A="-arch x86_64 -arch arm64 -mmacosx-version-min=10.15"
 CFLAGS="$A" CXXFLAGS="$A" LDFLAGS="$A" make -j"$(sysctl -n hw.ncpu)" NOOPT=true vst3
-V=$(cat VERSION)
+V=$(cat kaskade-version.txt)
 lipo bin/Kaskade.vst3/Contents/MacOS/Kaskade -verify_arch x86_64 arm64
 if [ -n "${SIGN_APP:-}" ]; then codesign --force --options runtime --timestamp -s "$SIGN_APP" bin/Kaskade.vst3
 else codesign --force -s - bin/Kaskade.vst3; fi
