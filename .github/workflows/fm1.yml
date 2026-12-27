@@ -18,15 +18,17 @@ jobs:
           test "$(git -C ../fm1-dock rev-parse HEAD)" = 859f94a8efa8e7261e910ccb53dc173446d187ea
           pip3 install --break-system-packages Pillow
           sh ../fm1-dock/tools/get_toolchain.sh
-          git clone -q --depth 1 --filter=blob:none --sparse https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ../sdk
-          git -C ../sdk sparse-checkout set cpu/wl82/tools
+          # die SDK-Dateien in genau der Fassung, die fm1-dock selbst ausliefert (build.py vergleicht die Prüfsummen)
+          curl -sSfL -o ../dock.fwsc https://github.com/joakimeriksson/fm1-dock/releases/download/v1.2.0/fm1-dock-1.2.0.fwsc
+          python3 fm1/add_data.py --dock ../fm1-dock --sdk ../sdk ../dock.fwsc /dev/null
       - name: Bauen
+        shell: bash
         run: |
           cp -r fm1/kaskade ../fm1-dock/modules/kaskade
           export JIELI_TOOLCHAIN=$HOME/.jieli/toolchain AC79_SDK=$(realpath ../sdk)
           cd ../fm1-dock
           ./build.sh --modules kaskade --first --only --release 1.2.0-kaskade 2>&1 | tee bau.log
-          ! grep "^warning: SDK" bau.log
+          if grep "^warning: SDK" bau.log; then exit 1; fi
           D="$GITHUB_WORKSPACE/fm1/dist"; mkdir -p "$D"
           cp build/modules/kaskade.dock "$D/"; cp build/fm1-dock-1.2.0-kaskade.fwsc "$D/kaskade-fm1.fwsc"
           cp LICENSES/Apache-2.0.txt "$D/"; sha256sum "$D"/*

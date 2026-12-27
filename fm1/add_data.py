@@ -8,7 +8,7 @@ Das Ergebnis enthält die eigenen Originaldaten und ist deshalb nur für den eig
 import argparse, struct, sys
 from pathlib import Path
 
-ap = argparse.ArgumentParser(); ap.add_argument("--dock", type=Path, required=True); ap.add_argument("ein", type=Path)
+ap = argparse.ArgumentParser(); ap.add_argument("--dock", type=Path, required=True); ap.add_argument("--sdk", type=Path, help="schreibt die SDK-Dateien aus EIN dorthin"); ap.add_argument("ein", type=Path)
 ap.add_argument("docks", type=Path, nargs="*"); ap.add_argument("aus", type=Path); a = ap.parse_args()
 sys.path.insert(0, str(a.dock / "tools"))
 import fm1pkg_make as fm, hbmod  # noqa: E402
@@ -48,6 +48,8 @@ cfg_at = sum(E["cfg_tool.bin"]); eq = next((o, n) for nm, o, n in ents(area, cfg
 parts = {"uboot.boot": flash[spl[0]:sum(spl)], "cfg_tool.bin": bytes(area[E["cfg_tool.bin"][0]:cfg_at]),
          "cfg/eq_cfg_hw.bin": bytes(area[cfg_at + eq[0]:cfg_at + sum(eq)])}
 fm.sdk_file = lambda rel: parts[rel]
+if a.sdk:                                            # die drei SDK-Dateien für den Bau eines neuen Pakets
+    for k, v in parts.items(): f = a.sdk / "cpu/wl82/tools" / k; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(v)
 make = lambda image: fm.ufw(fm.flash_image(bytes(image), fm.KEY, pad=False), ota, ident)
 if make(img) != a.ein.read_bytes(): raise SystemExit("Dieses Paket lässt sich nicht unverändert wieder zusammensetzen: abgebrochen")
 
