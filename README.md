@@ -83,3 +83,7 @@ Klangerzeugung: `src/Engine.hpp`. Messungen: `g++ -O2 -std=gnu++17 test/engine_t
 
 ## Lizenzen
 Rahmen: DISTRHO Plugin Framework, © Filipe Coelho (ISC). Schrift: Fira Sans (SIL OFL 1.1). Texte im Ordner `licenses`.
+
+## M-VAVE FM-1
+
+Kaskade gibt es auch als Modul für die FM-1 (unter fm1-dock), siehe [`fm1/`](fm1/README.md).
