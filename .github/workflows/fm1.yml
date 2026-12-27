@@ -1,4 +1,4 @@
-# Baut das FM-1-Modul mit dem Compiler des Chip-Herstellers und legt es als fm1/dist/kaskade.dock ins Repository.
+# Baut das FM-1-Modul und ein fertiges Paket (fm1-dock mit Kaskade als Startsynth) und legt beides in fm1/dist ab.
 name: FM-1
 on:
   push:
@@ -12,21 +12,27 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - run: |
-          git clone -q https://github.com/joakimeriksson/fm1-dock.git ../fm1-dock
-          git -C ../fm1-dock checkout -q 3fa5920266e94890418cac558b877ac33c478b6a
+      - name: Quellen holen
+        run: |
+          git clone -q --branch v1.2.0 --depth 1 https://github.com/joakimeriksson/fm1-dock.git ../fm1-dock
+          test "$(git -C ../fm1-dock rev-parse HEAD)" = 859f94a8efa8e7261e910ccb53dc173446d187ea
           pip3 install --break-system-packages Pillow
           sh ../fm1-dock/tools/get_toolchain.sh
+          git clone -q --depth 1 --filter=blob:none --sparse https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ../sdk
+          git -C ../sdk sparse-checkout set cpu/wl82/tools
       - name: Bauen
         run: |
           cp -r fm1/kaskade ../fm1-dock/modules/kaskade
+          export JIELI_TOOLCHAIN=$HOME/.jieli/toolchain AC79_SDK=$(realpath ../sdk)
           cd ../fm1-dock
-          JIELI_TOOLCHAIN=$HOME/.jieli/toolchain python3 tools/hbmod.py modules/kaskade
-          python3 tools/hbmod.py --info build/modules/kaskade.dock
-          mkdir -p "$GITHUB_WORKSPACE/fm1/dist" && cp build/modules/kaskade.dock "$GITHUB_WORKSPACE/fm1/dist/"
+          ./build.sh --modules kaskade --first --only --release 1.2.0-kaskade 2>&1 | tee bau.log
+          ! grep "^warning: SDK" bau.log
+          D="$GITHUB_WORKSPACE/fm1/dist"; mkdir -p "$D"
+          cp build/modules/kaskade.dock "$D/"; cp build/fm1-dock-1.2.0-kaskade.fwsc "$D/kaskade-fm1.fwsc"
+          cp LICENSES/Apache-2.0.txt "$D/"; sha256sum "$D"/*
       - name: Ablegen
         run: |
           git config user.name github-actions
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add -f fm1/dist
-          git diff --cached --quiet || { git commit -m "FM-1-Modul gebaut"; git pull --rebase; git push; }
+          git diff --cached --quiet || { git commit -m "FM-1-Paket gebaut"; git pull --rebase; git push; }
